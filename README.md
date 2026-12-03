@@ -52,4 +52,20 @@ Here is a pre-start checklist:
 
 ## Implementation
 
-** ADD YOUR IMPLEMENTATION DOCUMENTATION HERE **
+### Version API
+
+Start the API locally and query it from a second terminal:
+
+```sh
+python3 hivebox.py --serve
+curl -i http://127.0.0.1:8080/version
+```
+
+`GET /version` takes no parameters and returns HTTP 200 with
+`Content-Type: application/json` and a body such as `{"version": "v0.0.1"}`.
+`python3 hivebox.py` prints the same version to the terminal.
+
+The version comes from `VERSION` in `hivebox.py`. To set a new release version,
+update that value before building the image. The build copies the Python file
+into the image, so each container started from that image reports the same
+version.
