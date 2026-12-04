@@ -72,8 +72,19 @@ version.
 
 ### Temperature data source
 
-HiveBox uses the three senseBox IDs listed in Preparation. For each of those
-stations, fetch its latest sensor readings from openSenseMap. For example:
+HiveBox uses the three senseBox IDs listed in Preparation by default. To
+choose a different set, start the API with `SENSEBOX_IDS` set to three
+distinct, comma-separated senseBox IDs:
+
+```sh
+SENSEBOX_IDS=5eba5fbad46fb8001b799786,5c21ff8f919bf8001adf2488,5ade1acf223bd80019a1011c \
+  python3 hivebox.py --serve
+```
+
+Replace the example IDs with your selection. In Docker, pass the same setting
+with `docker run -e SENSEBOX_IDS=<id1>,<id2>,<id3>` (substitute the actual IDs).
+Invalid selections are rejected at server startup. For each selected station,
+HiveBox fetches the latest sensor readings from openSenseMap. For example:
 
 ```sh
 curl -fsS https://api.opensensemap.org/boxes/5c21ff8f919bf8001adf2488/sensors

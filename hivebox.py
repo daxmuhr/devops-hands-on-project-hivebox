@@ -3,6 +3,8 @@
 import argparse
 import json
 import math
+import os
+import re
 from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
 from http.client import HTTPException
@@ -14,7 +16,7 @@ from urllib.request import urlopen
 
 
 VERSION = "v0.0.1"
-SENSEBOX_IDS = (
+DEFAULT_SENSEBOX_IDS = (
     "5eba5fbad46fb8001b799786",
     "5c21ff8f919bf8001adf2488",
     "5ade1acf223bd80019a1011c",
@@ -26,6 +28,18 @@ MAX_READING_AGE = timedelta(hours=1)
 def print_version() -> None:
     """Print the version to the terminal."""
     print(VERSION)
+
+
+def configured_station_ids(value: str | None) -> tuple[str, ...]:
+    """Read three distinct station IDs from the deployment configuration."""
+    if value is None:
+        return DEFAULT_SENSEBOX_IDS
+    ids = tuple(part.strip().lower() for part in value.split(","))
+    if len(set(ids)) != 3 or len(ids) != 3 or any(
+        re.fullmatch(r"[0-9a-f]{24}", box_id) is None for box_id in ids
+    ):
+        raise ValueError("SENSEBOX_IDS must contain three distinct senseBox IDs")
+    return ids
 
 
 def fetch_sensors(box_id: str) -> list:
@@ -64,13 +78,13 @@ def station_temperature(sensors: list, now: datetime) -> float | None:
     return temperature
 
 
-def temperature_response() -> tuple[HTTPStatus, dict]:
+def temperature_response(station_ids: tuple[str, ...]) -> tuple[HTTPStatus, dict]:
     """Aggregate available station readings and report failed requests."""
     readings = []
     failed = 0
     timed_out = 0
     sensor_lists = []
-    for box_id in SENSEBOX_IDS:
+    for box_id in station_ids:
         try:
             sensor_lists.append(fetch_sensors(box_id))
         except URLError as error:
@@ -105,13 +119,15 @@ def temperature_response() -> tuple[HTTPStatus, dict]:
 class HiveBoxHandler(BaseHTTPRequestHandler):
     """Handle HTTP requests for HiveBox."""
 
+    station_ids = DEFAULT_SENSEBOX_IDS
+
     def do_GET(self) -> None:
         """Route requests to the version and temperature endpoints."""
         path = urlsplit(self.path).path
         if path == "/version":
             status, payload = HTTPStatus.OK, {"version": VERSION}
         elif path == "/temperature":
-            status, payload = temperature_response()
+            status, payload = temperature_response(self.station_ids)
         else:
             self.send_error(HTTPStatus.NOT_FOUND)
             return
@@ -135,6 +151,11 @@ def main() -> None:
     if not args.serve:
         print_version()
         return
+
+    try:
+        HiveBoxHandler.station_ids = configured_station_ids(os.getenv("SENSEBOX_IDS"))
+    except ValueError as error:
+        parser.error(str(error))
 
     with ThreadingHTTPServer((args.host, args.port), HiveBoxHandler) as server:
         server.serve_forever()
