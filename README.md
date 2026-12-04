@@ -69,3 +69,52 @@ The version comes from `VERSION` in `hivebox.py`. To set a new release version,
 update that value before building the image. The build copies the Python file
 into the image, so each container started from that image reports the same
 version.
+
+### Temperature data source
+
+HiveBox uses the three senseBox IDs listed in Preparation. For each of those
+stations, fetch its latest sensor readings from openSenseMap. For example:
+
+```sh
+curl -fsS https://api.opensensemap.org/boxes/5c21ff8f919bf8001adf2488/sensors
+```
+
+In the recorded response, the sensor titled `Temperatur` has unit `°C` and
+`lastMeasurement.value` is the string `"7.73"`. Its measurement timestamp,
+`lastMeasurement.createdAt`, is `2026-12-02T16:58:55.572Z` in UTC. The same
+station also reports `Bodentemperatur` in `°C`, so the unit alone cannot
+identify the air temperature sensor.
+
+For the `GET /temperature` endpoint, consider all three configured
+stations. Take one reading per station from the sensor titled `Temperatur`
+with unit `°C`. The reading must have a finite numeric value and a valid UTC
+timestamp between the calculation time minus one hour and the calculation
+time, inclusive. Use the timestamp on the temperature reading itself. Average
+the readings from the stations that meet these conditions.
+
+`GET /temperature` takes no parameters. If at least one station request
+succeeds, it returns HTTP 200. For example, two eligible readings and one
+failed request produce:
+
+```json
+{"average_temperature": 6.4, "unit": "°C", "station_count": 2, "failed_station_count": 1, "partial": true}
+```
+
+`station_count` counts readings used in the average. A station that responds
+without an eligible reading does not count as a failed request. If none of
+the successful responses contain an eligible reading, the average is
+`null` and `station_count` is zero. `partial` is true whenever at least one
+station request fails.
+
+If all requests time out, the endpoint returns HTTP 504 with
+`{"error": "opensensemap_timeout"}`. Other cases where all requests fail
+return HTTP 502 with `{"error": "opensensemap_unavailable"}`.
+
+The [recorded API response](tests/fixtures/opensensemap_sensors.json) can be used
+in offline tests. Use a fixed calculation time when testing against it so that
+the expected result stays the same as the fixture ages.
+
+Regression case for unit tests (issue #6): one station reports a fresh
+`8 °C`, one reports a two-hour-old reading, and one times out. Expect HTTP 200,
+`average_temperature: 8`, `station_count: 1`, `failed_station_count: 1`, and
+`partial: true`.

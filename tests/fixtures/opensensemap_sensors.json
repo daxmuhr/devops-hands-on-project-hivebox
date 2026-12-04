@@ -1,0 +1,82 @@
+{
+    "_id": "5c21ff8f919bf8001adf2488",
+    "sensors": [
+        {
+            "title": "Temperatur",
+            "unit": "°C",
+            "sensorType": "HDC1080",
+            "icon": "osem-thermometer",
+            "_id": "5c21ff8f919bf8001adf248d",
+            "lastMeasurement": {
+                "createdAt": "2026-12-02T16:58:55.572Z",
+                "value": "7.73"
+            }
+        },
+        {
+            "title": "rel. Luftfeuchte",
+            "unit": "%",
+            "sensorType": "HDC1080",
+            "icon": "osem-humidity",
+            "_id": "5c21ff8f919bf8001adf248c",
+            "lastMeasurement": {
+                "createdAt": "2026-12-02T16:58:55.572Z",
+                "value": "84.52"
+            }
+        },
+        {
+            "title": "Luftdruck",
+            "unit": "hPa",
+            "sensorType": "BMP280",
+            "icon": "osem-barometer",
+            "_id": "5c21ff8f919bf8001adf248b",
+            "lastMeasurement": {
+                "createdAt": "2026-12-02T16:58:55.572Z",
+                "value": "1024.09"
+            }
+        },
+        {
+            "title": "Beleuchtungsstärke",
+            "unit": "lx",
+            "sensorType": "TSL45315",
+            "icon": "osem-brightness",
+            "_id": "5c21ff8f919bf8001adf248a",
+            "lastMeasurement": {
+                "createdAt": "2026-12-02T16:58:55.572Z",
+                "value": "0.00"
+            }
+        },
+        {
+            "title": "UV-Intensität",
+            "unit": "μW/cm²",
+            "sensorType": "VEML6070",
+            "icon": "osem-brightness",
+            "_id": "5c21ff8f919bf8001adf2489",
+            "lastMeasurement": {
+                "createdAt": "2026-12-02T16:58:55.572Z",
+                "value": "0.00"
+            }
+        },
+        {
+            "_id": "640a07a07de9510007eea8c1",
+            "icon": "osem-gauge",
+            "sensorType": "SMT50",
+            "unit": "%",
+            "title": "Bodenfeuchte",
+            "lastMeasurement": {
+                "createdAt": "2026-12-02T16:58:55.572Z",
+                "value": "10.42"
+            }
+        },
+        {
+            "_id": "640a07a07de9510007eea8c2",
+            "icon": "osem-temperature-celsius",
+            "sensorType": "SMT50",
+            "unit": "°C",
+            "title": "Bodentemperatur",
+            "lastMeasurement": {
+                "createdAt": "2026-12-02T16:58:55.572Z",
+                "value": "2.21"
+            }
+        }
+    ]
+}

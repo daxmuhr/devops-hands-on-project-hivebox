@@ -2,12 +2,25 @@
 
 import argparse
 import json
+import math
+from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from statistics import mean
+from urllib.error import URLError
 from urllib.parse import urlsplit
+from urllib.request import urlopen
 
 
 VERSION = "v0.0.1"
+SENSEBOX_IDS = (
+    "5eba5fbad46fb8001b799786",
+    "5c21ff8f919bf8001adf2488",
+    "5ade1acf223bd80019a1011c",
+)
+SENSEBOX_TIMEOUT = 3
+MAX_READING_AGE = timedelta(hours=1)
 
 
 def print_version() -> None:
@@ -15,17 +28,96 @@ def print_version() -> None:
     print(VERSION)
 
 
+def fetch_sensors(box_id: str) -> list:
+    """Fetch the latest sensor readings for one station."""
+    url = f"https://api.opensensemap.org/boxes/{box_id}/sensors"
+    with urlopen(url, timeout=SENSEBOX_TIMEOUT) as response:
+        payload = json.load(response)
+    if not isinstance(payload, dict) or not isinstance(payload.get("sensors"), list):
+        raise ValueError("Invalid openSenseMap sensor response")
+    return payload["sensors"]
+
+
+def station_temperature(sensors: list, now: datetime) -> float | None:
+    """Return the newest eligible air temperature from one station."""
+    oldest = now - MAX_READING_AGE
+    latest = None
+    temperature = None
+    for sensor in sensors:
+        if not isinstance(sensor, dict):
+            continue
+        if sensor.get("title") != "Temperatur" or sensor.get("unit") != "°C":
+            continue
+        reading = sensor.get("lastMeasurement")
+        if not isinstance(reading, dict) or isinstance(reading.get("value"), bool):
+            continue
+        try:
+            measured_at = datetime.fromisoformat(reading["createdAt"])
+            value = float(reading["value"])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        if measured_at.utcoffset() != timedelta(0) or not math.isfinite(value):
+            continue
+        if oldest <= measured_at <= now and (latest is None or measured_at > latest):
+            latest = measured_at
+            temperature = value
+    return temperature
+
+
+def temperature_response() -> tuple[HTTPStatus, dict]:
+    """Aggregate available station readings and report failed requests."""
+    readings = []
+    failed = 0
+    timed_out = 0
+    sensor_lists = []
+    for box_id in SENSEBOX_IDS:
+        try:
+            sensor_lists.append(fetch_sensors(box_id))
+        except URLError as error:
+            failed += 1
+            timed_out += isinstance(error.reason, TimeoutError)
+        except TimeoutError:
+            failed += 1
+            timed_out += 1
+        except (OSError, HTTPException, ValueError):
+            failed += 1
+
+    if not sensor_lists:
+        if timed_out == failed:
+            return HTTPStatus.GATEWAY_TIMEOUT, {"error": "opensensemap_timeout"}
+        return HTTPStatus.BAD_GATEWAY, {"error": "opensensemap_unavailable"}
+
+    now = datetime.now(timezone.utc)
+    for sensors in sensor_lists:
+        value = station_temperature(sensors, now)
+        if value is not None:
+            readings.append(value)
+
+    return HTTPStatus.OK, {
+        "average_temperature": mean(readings) if readings else None,
+        "unit": "°C",
+        "station_count": len(readings),
+        "failed_station_count": failed,
+        "partial": failed > 0,
+    }
+
+
 class HiveBoxHandler(BaseHTTPRequestHandler):
     """Handle HTTP requests for HiveBox."""
 
     def do_GET(self) -> None:
-        """Return the running version for GET /version."""
-        if urlsplit(self.path).path != "/version":
+        """Route requests to the version and temperature endpoints."""
+        path = urlsplit(self.path).path
+        if path == "/version":
+            status, payload = HTTPStatus.OK, {"version": VERSION}
+        elif path == "/temperature":
+            status, payload = temperature_response()
+        else:
             self.send_error(HTTPStatus.NOT_FOUND)
             return
 
-        body = json.dumps({"version": VERSION}).encode("utf-8")
-        self.send_response(HTTPStatus.OK)
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
