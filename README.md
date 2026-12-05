@@ -70,6 +70,24 @@ update that value before building the image. The build copies the Python file
 into the image, so each container started from that image reports the same
 version.
 
+### Run HiveBox in Docker
+
+From the repository root, build the image and start the container:
+
+```sh
+docker build -f dockerfile -t hivebox:local .
+docker run --rm -p 127.0.0.1:8080:8080 hivebox:local
+```
+
+In a second terminal, check the running container:
+
+```sh
+curl -fsSi http://127.0.0.1:8080/version
+```
+
+Expect HTTP 200 and a JSON response such as `{"version": "v0.0.1"}`.
+Press Ctrl+C in the terminal running Docker to stop the container.
+
 ### Temperature data source
 
 HiveBox uses the three senseBox IDs listed in Preparation by default. To
@@ -81,8 +99,9 @@ SENSEBOX_IDS=5eba5fbad46fb8001b799786,5c21ff8f919bf8001adf2488,5ade1acf223bd8001
   python3 hivebox.py --serve
 ```
 
-Replace the example IDs with your selection. In Docker, pass the same setting
-with `docker run -e SENSEBOX_IDS=<id1>,<id2>,<id3>` (substitute the actual IDs).
+Replace the example IDs with your selection. In Docker, add
+`-e SENSEBOX_IDS="$SENSEBOX_IDS"` before the image name in the run command
+after setting the variable in your shell.
 Invalid selections are rejected at server startup. For each selected station,
 HiveBox fetches the latest sensor readings from openSenseMap. For example:
 
