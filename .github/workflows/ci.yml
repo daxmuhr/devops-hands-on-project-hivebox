@@ -33,4 +33,5 @@ jobs:
     - name: Testing the docker container build
       uses: docker/build-push-action@v6
       with:
+        file: dockerfile
         outputs: type=cacheonly
