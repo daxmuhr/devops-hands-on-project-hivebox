@@ -25,7 +25,12 @@ jobs:
       run: |
         python -B -m unittest discover -s tests -v
 
-    - name: Analyseing the dockerfile with hadolint
+    - name: Analyzing the dockerfile with hadolint
       uses: hadolint/hadolint-action@v3.1.0
       with:
        dockerfile: dockerfile
+
+    - name: Testing the docker container build
+      uses: docker/build-push-action@v6
+      with:
+        outputs: type=cacheonly
