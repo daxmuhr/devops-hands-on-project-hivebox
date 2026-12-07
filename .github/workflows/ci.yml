@@ -24,3 +24,10 @@ jobs:
     - name: Testing the code with unit-tests
       run: |
         python -B -m unittest discover -s tests -v
+
+    steps:
+    - name: Analyseing the dockerfile with hadolint
+    - uses: actions/checkout@v3
+    - uses: hadolint/hadolint-action@v3.1.0
+      with:
+       dockerfile: dockerfile
