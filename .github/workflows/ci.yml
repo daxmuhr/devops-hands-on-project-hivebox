@@ -1,4 +1,4 @@
-name: Pylint
+name: Pylint and Unit-Tests
 
 on: [push]
 
@@ -21,3 +21,6 @@ jobs:
     - name: Analysing the code with pylint
       run: |
         pylint $(git ls-files '*.py')
+    - name: Testing the code with unit-tests
+      run: |
+        python -B -m unittest discover -s tests -v
