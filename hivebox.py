@@ -121,7 +121,7 @@ class HiveBoxHandler(BaseHTTPRequestHandler):
 
     station_ids = DEFAULT_SENSEBOX_IDS
 
-    def do_GET(self) -> None:
+    def do_GET(self) -> None:  # pylint: disable=invalid-name
         """Route requests to the version and temperature endpoints."""
         path = urlsplit(self.path).path
         if path == "/version":

@@ -52,12 +52,14 @@ class HiveBoxTests(unittest.TestCase):
         return status, body
 
     def test_version(self):
+        """Verify that the version endpoint returns the version as JSON."""
         status, headers, body = get("/version")
         self.assertEqual(status, 200)
         self.assertIn(b"Content-Type: application/json", headers)
         self.assertEqual(body, {"version": hivebox.VERSION})
 
     def test_average_and_one_hour_boundary(self):
+        """Include readings exactly one hour old and exclude older readings."""
         recorded = json.loads(FIXTURE.read_text(encoding="utf-8"))["sensors"]
         boundary = MEASURED_AT + timedelta(hours=1)
         stations = [recorded, reading("12.27", boundary), []]
@@ -77,6 +79,7 @@ class HiveBoxTests(unittest.TestCase):
                 })
 
     def test_missing_data(self):
+        """Return a null average when no station reports a temperature."""
         status, body = self.temperature([[], [], []], MEASURED_AT)
         self.assertEqual(status, 200)
         self.assertEqual(body, {
@@ -88,6 +91,7 @@ class HiveBoxTests(unittest.TestCase):
         })
 
     def test_partial_result_distinguishes_stale_value_and_timeout(self):
+        """Count the timeout as a failure and omit the stale reading."""
         stations = [
             reading("8", MEASURED_AT),
             reading("20", MEASURED_AT - timedelta(hours=2)),
@@ -104,6 +108,7 @@ class HiveBoxTests(unittest.TestCase):
         })
 
     def test_upstream_outage(self):
+        """Return distinct responses for upstream unavailability and timeouts."""
         for error, status, code in (
             (URLError("unavailable"), 502, "opensensemap_unavailable"),
             (URLError(TimeoutError()), 504, "opensensemap_timeout"),

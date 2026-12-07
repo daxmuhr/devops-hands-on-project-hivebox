@@ -1,0 +1,44 @@
+name: Pylint, Unit-Tests, hadolint and docker image build
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12"]
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v3
+      with:
+        python-version: ${{ matrix.python-version }}
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install pylint
+    - name: Analysing the code with pylint
+      run: |
+        pylint $(git ls-files '*.py')
+    - name: Testing the code with unit-tests
+      run: |
+        python -B -m unittest discover -s tests -v
+
+    - name: Analyzing the dockerfile with hadolint
+      uses: hadolint/hadolint-action@v3.1.0
+      with:
+       dockerfile: dockerfile
+
+    - name: Testing the docker container build
+      uses: docker/build-push-action@v6
+      with:
+        file: dockerfile
+        outputs: type=cacheonly
