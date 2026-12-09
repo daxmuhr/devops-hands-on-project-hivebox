@@ -59,7 +59,7 @@ jobs:
         trap 'docker stop --time 2 "$container_id" >/dev/null 2>&1 || true' EXIT
 
         response="$(curl --fail --silent --show-error \
-          --retry 5 --retry-connrefused --retry-delay 1 \
+          --retry 5 --retry-all-errors --retry-delay 1 --retry-max-time 10 \
           --connect-timeout 2 --max-time 3 \
           http://127.0.0.1:8080/version)"
 
