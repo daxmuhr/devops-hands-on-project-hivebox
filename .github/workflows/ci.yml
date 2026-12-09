@@ -10,7 +10,7 @@ on:
       - main
 
 jobs:
-  build:
+  lint-test-python-code:
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -31,7 +31,12 @@ jobs:
     - name: Testing the code with unit-tests
       run: |
         python -B -m unittest discover -s tests -v
-
+  
+  build-test-dockerfile:
+    needs: 
+      - lint-test-python-code
+    runs-on: ubuntu-latest
+    steps:
     - name: Analyzing the dockerfile with hadolint
       uses: hadolint/hadolint-action@v3.1.0
       with:
@@ -41,4 +46,5 @@ jobs:
       uses: docker/build-push-action@v6
       with:
         file: dockerfile
-        outputs: type=cacheonly
+        load: true
+        tags: hivebox:ci
