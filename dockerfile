@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:77346265aa7a0a79d3928ca7caaeeb36a3c94ddb0b4126b68d2583c9b62a90b0
 
 # Create app user and group with specific IDs for consistency
 ARG UID=10001
