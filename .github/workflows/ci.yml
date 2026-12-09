@@ -10,7 +10,7 @@ on:
       - main
 
 jobs:
-  build:
+  lint-test-python-code:
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -31,14 +31,43 @@ jobs:
     - name: Testing the code with unit-tests
       run: |
         python -B -m unittest discover -s tests -v
-
+  
+  build-test-dockerfile:
+    needs: 
+      - lint-test-python-code
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
     - name: Analyzing the dockerfile with hadolint
       uses: hadolint/hadolint-action@v3.1.0
       with:
        dockerfile: dockerfile
 
-    - name: Testing the docker container build
+    - name: Build Docker Image
       uses: docker/build-push-action@v6
       with:
         file: dockerfile
-        outputs: type=cacheonly
+        load: true
+        tags: hivebox:ci
+
+    - name: Smoke-test GET /version
+      shell: bash
+      run: |
+        expected="$(python -c 'from hivebox import VERSION; print(VERSION)')"
+
+        container_id="$(docker run --rm -d -p 127.0.0.1:8080:8080 hivebox:ci)"
+        trap 'docker stop --time 2 "$container_id" >/dev/null 2>&1 || true' EXIT
+
+        response="$(curl --fail --silent --show-error \
+          --retry 5 --retry-all-errors --retry-delay 1 --retry-max-time 10 \
+          --connect-timeout 2 --max-time 3 \
+          http://127.0.0.1:8080/version)"
+
+        actual="$(python -c 'import json, sys; print(json.load(sys.stdin)["version"])' <<< "$response")"
+
+        if [[ "$actual" != "$expected" ]]; then
+          printf 'Expected version %s, got %s\n' "$expected" "$actual" >&2
+          exit 1
+        fi
+
+        printf 'Container returned expected version %s\n' "$actual"
