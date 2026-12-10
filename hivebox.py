@@ -14,6 +14,8 @@ from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
+from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest
+
 
 VERSION = "v0.0.1"
 DEFAULT_SENSEBOX_IDS = (
@@ -137,8 +139,11 @@ class HiveBoxHandler(BaseHTTPRequestHandler):
     station_ids = DEFAULT_SENSEBOX_IDS
 
     def do_GET(self) -> None:  # pylint: disable=invalid-name
-        """Route requests to the version and temperature endpoints."""
+        """Route requests to the version, temperature and metrics endpoints."""
         path = urlsplit(self.path).path
+        if path == "/metrics":
+            self.send_body(HTTPStatus.OK, generate_latest(REGISTRY), CONTENT_TYPE_LATEST)
+            return
         if path == "/version":
             status, payload = HTTPStatus.OK, {"version": VERSION}
         elif path == "/temperature":
@@ -147,9 +152,12 @@ class HiveBoxHandler(BaseHTTPRequestHandler):
             self.send_error(HTTPStatus.NOT_FOUND)
             return
 
-        body = json.dumps(payload).encode("utf-8")
+        self.send_body(status, json.dumps(payload).encode("utf-8"), "application/json")
+
+    def send_body(self, status: HTTPStatus, body: bytes, content_type: str) -> None:
+        """Send a complete response with the given body and content type."""
         self.send_response(status)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

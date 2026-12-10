@@ -15,7 +15,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "opensensemap_sensors.json"
 MEASURED_AT = datetime(2026, 12, 2, 16, 58, 55, 572000, tzinfo=timezone.utc)
 
 
-def get(path):
+def get_raw(path):
     """Run a GET request through the handler using in-memory streams."""
     request = Mock()
     request.makefile.return_value = io.BytesIO(
@@ -26,7 +26,13 @@ def get(path):
         hivebox.HiveBoxHandler(request, ("127.0.0.1", 0), Mock())
     response = b"".join(call.args[0] for call in request.sendall.call_args_list)
     headers, body = response.split(b"\r\n\r\n", 1)
-    return int(headers.split()[1]), headers, json.loads(body)
+    return int(headers.split()[1]), headers, body
+
+
+def get(path):
+    """Run a GET request and decode the JSON response body."""
+    status, headers, body = get_raw(path)
+    return status, headers, json.loads(body)
 
 
 def reading(value, timestamp):
@@ -57,6 +63,14 @@ class HiveBoxTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"Content-Type: application/json", headers)
         self.assertEqual(body, {"version": hivebox.VERSION})
+
+    def test_metrics(self):
+        """Expose the default Prometheus metrics in the text format."""
+        status, headers, body = get_raw("/metrics")
+        self.assertEqual(status, 200)
+        self.assertIn(b"Content-Type: text/plain;", headers)
+        self.assertIn(b"# TYPE python_info gauge", body)
+        self.assertIn(b"python_gc_objects_collected_total", body)
 
     def test_average_and_one_hour_boundary(self):
         """Include readings exactly one hour old and exclude older readings."""
