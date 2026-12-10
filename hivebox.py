@@ -23,6 +23,7 @@ DEFAULT_SENSEBOX_IDS = (
     "5c21ff8f919bf8001adf2488",
     "5ade1acf223bd80019a1011c",
 )
+DEFAULT_OPENSENSEMAP_URL = "https://api.opensensemap.org"
 SENSEBOX_TIMEOUT = 3
 MAX_READING_AGE = timedelta(hours=1)
 TOO_COLD_BELOW = 10.0
@@ -46,9 +47,19 @@ def configured_station_ids(value: str | None) -> tuple[str, ...]:
     return ids
 
 
-def fetch_sensors(box_id: str) -> list:
+def configured_api_url(value: str | None) -> str:
+    """Read the openSenseMap base URL; only HTTP and HTTPS are allowed."""
+    if value is None:
+        return DEFAULT_OPENSENSEMAP_URL
+    parts = urlsplit(value)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        raise ValueError("OPENSENSEMAP_URL must be an http:// or https:// URL")
+    return value.rstrip("/")
+
+
+def fetch_sensors(box_id: str, api_url: str) -> list:
     """Fetch the latest sensor readings for one station."""
-    url = f"https://api.opensensemap.org/boxes/{box_id}/sensors"
+    url = f"{api_url}/boxes/{box_id}/sensors"
     with urlopen(url, timeout=SENSEBOX_TIMEOUT) as response:
         payload = json.load(response)
     if not isinstance(payload, dict) or not isinstance(payload.get("sensors"), list):
@@ -93,7 +104,9 @@ def temperature_status(average: float | None) -> str | None:
     return "Good"
 
 
-def temperature_response(station_ids: tuple[str, ...]) -> tuple[HTTPStatus, dict]:
+def temperature_response(
+    station_ids: tuple[str, ...], api_url: str
+) -> tuple[HTTPStatus, dict]:
     """Aggregate available station readings and report failed requests."""
     readings = []
     failed = 0
@@ -101,7 +114,7 @@ def temperature_response(station_ids: tuple[str, ...]) -> tuple[HTTPStatus, dict
     sensor_lists = []
     for box_id in station_ids:
         try:
-            sensor_lists.append(fetch_sensors(box_id))
+            sensor_lists.append(fetch_sensors(box_id, api_url))
         except URLError as error:
             failed += 1
             timed_out += isinstance(error.reason, TimeoutError)
@@ -137,6 +150,7 @@ class HiveBoxHandler(BaseHTTPRequestHandler):
     """Handle HTTP requests for HiveBox."""
 
     station_ids = DEFAULT_SENSEBOX_IDS
+    api_url = DEFAULT_OPENSENSEMAP_URL
 
     def do_GET(self) -> None:  # pylint: disable=invalid-name
         """Route requests to the version, temperature and metrics endpoints."""
@@ -147,7 +161,7 @@ class HiveBoxHandler(BaseHTTPRequestHandler):
         if path == "/version":
             status, payload = HTTPStatus.OK, {"version": VERSION}
         elif path == "/temperature":
-            status, payload = temperature_response(self.station_ids)
+            status, payload = temperature_response(self.station_ids, self.api_url)
         else:
             self.send_error(HTTPStatus.NOT_FOUND)
             return
@@ -177,6 +191,7 @@ def main() -> None:
 
     try:
         HiveBoxHandler.station_ids = configured_station_ids(os.getenv("SENSEBOX_IDS"))
+        HiveBoxHandler.api_url = configured_api_url(os.getenv("OPENSENSEMAP_URL"))
     except ValueError as error:
         parser.error(str(error))
 

@@ -111,6 +111,11 @@ HiveBox fetches the latest sensor readings from openSenseMap. For example:
 curl -fsS https://api.opensensemap.org/boxes/5c21ff8f919bf8001adf2488/sensors
 ```
 
+HiveBox uses `https://api.opensensemap.org` by default. Set
+`OPENSENSEMAP_URL` to use another server with the same API, for example a
+fake server in tests. Only `http://` and `https://` URLs are accepted; any
+other value is rejected at server startup.
+
 In the recorded response, the sensor titled `Temperatur` has unit `°C` and
 `lastMeasurement.value` is the string `"7.73"`. Its measurement timestamp,
 `lastMeasurement.createdAt`, is `2026-12-02T16:58:55.572Z` in UTC. The same
@@ -197,9 +202,22 @@ pip-compile --generate-hashes --output-file=requirements.txt requirements.in
 pip-compile --generate-hashes --output-file=requirements-ci.txt requirements-ci.in
 ```
 
-To run the tests locally:
+### Tests
+
+Install the CI dependencies once:
 
 ```sh
 python3 -m pip install --require-hashes -r requirements-ci.txt
-python3 -B -m unittest discover -s tests -v
 ```
+
+| Suite | Location | What it tests | Command |
+|-------|----------|---------------|---------|
+| Unit | `tests/` | Single functions and the request handler in memory, with openSenseMap patched out | `python3 -B -m unittest discover -s tests -v` |
+| Integration | `tests/integration/` | HiveBox as a real process over HTTP, including startup configuration | `python3 -B -m unittest discover -s tests/integration -v` |
+
+The integration tests start `hivebox.py --serve` on a free local port and
+point `OPENSENSEMAP_URL` to a fake openSenseMap server that runs inside the
+test. The fake server returns fresh readings or HTTP errors as configured
+per test, so the results are reproducible and need no internet access.
+The unit test discovery does not pick up `tests/integration/`, because the
+directory is not a Python package.
