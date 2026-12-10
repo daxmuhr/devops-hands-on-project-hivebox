@@ -72,6 +72,7 @@ class HiveBoxTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertEqual(body, {
                     "average_temperature": average,
+                    "status": "Good",
                     "unit": "°C",
                     "station_count": count,
                     "failed_station_count": 0,
@@ -84,6 +85,7 @@ class HiveBoxTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body, {
             "average_temperature": None,
+            "status": None,
             "unit": "°C",
             "station_count": 0,
             "failed_station_count": 0,
@@ -101,11 +103,29 @@ class HiveBoxTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body, {
             "average_temperature": 8,
+            "status": "Too Cold",
             "unit": "°C",
             "station_count": 1,
             "failed_station_count": 1,
             "partial": True,
         })
+
+    def test_status_boundaries(self):
+        """Classify the average with closed boundaries at 10 and 37 °C."""
+        for value, expected in (
+            ("9.99", "Too Cold"),
+            ("10", "Good"),
+            ("10.5", "Good"),
+            ("36.5", "Good"),
+            ("37", "Good"),
+            ("37.01", "Too Hot"),
+        ):
+            with self.subTest(value=value):
+                status, body = self.temperature(
+                    [reading(value, MEASURED_AT), [], []], MEASURED_AT
+                )
+                self.assertEqual(status, 200)
+                self.assertEqual(body["status"], expected)
 
     def test_upstream_outage(self):
         """Return distinct responses for upstream unavailability and timeouts."""

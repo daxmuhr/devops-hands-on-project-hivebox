@@ -127,13 +127,27 @@ succeeds, it returns HTTP 200. For example, two eligible readings and one
 failed request produce:
 
 ```json
-{"average_temperature": 6.4, "unit": "°C", "station_count": 2, "failed_station_count": 1, "partial": true}
+{"average_temperature": 6.4, "status": "Too Cold", "unit": "°C", "station_count": 2, "failed_station_count": 1, "partial": true}
 ```
+
+`status` classifies `average_temperature`. The boundaries 10 °C and 37 °C
+count as `Good`, so every value has exactly one status:
+
+| `average_temperature` | `status`     |
+|-----------------------|--------------|
+| below 10              | `"Too Cold"` |
+| 10 to 37, inclusive   | `"Good"`     |
+| above 37              | `"Too Hot"`  |
+| `null`                | `null`       |
+
+The roadmap specifies "less than 10", "between 11-36" and "more than 37",
+which leaves 10–11 °C and 36–37 °C unassigned. HiveBox closes these gaps by
+extending the `Good` range to the stated limits.
 
 `station_count` counts readings used in the average. A station that responds
 without an eligible reading does not count as a failed request. If none of
-the successful responses contain an eligible reading, the average is
-`null` and `station_count` is zero. `partial` is true whenever at least one
+the successful responses contain an eligible reading, the average and
+`status` are `null` and `station_count` is zero. `partial` is true whenever at least one
 station request fails.
 
 If all requests time out, the endpoint returns HTTP 504 with
