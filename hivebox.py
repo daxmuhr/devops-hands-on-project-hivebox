@@ -23,6 +23,8 @@ DEFAULT_SENSEBOX_IDS = (
 )
 SENSEBOX_TIMEOUT = 3
 MAX_READING_AGE = timedelta(hours=1)
+TOO_COLD_BELOW = 10.0
+TOO_HOT_ABOVE = 37.0
 
 
 def print_version() -> None:
@@ -78,6 +80,17 @@ def station_temperature(sensors: list, now: datetime) -> float | None:
     return temperature
 
 
+def temperature_status(average: float | None) -> str | None:
+    """Classify the average temperature; boundaries count as Good."""
+    if average is None:
+        return None
+    if average < TOO_COLD_BELOW:
+        return "Too Cold"
+    if average > TOO_HOT_ABOVE:
+        return "Too Hot"
+    return "Good"
+
+
 def temperature_response(station_ids: tuple[str, ...]) -> tuple[HTTPStatus, dict]:
     """Aggregate available station readings and report failed requests."""
     readings = []
@@ -107,8 +120,10 @@ def temperature_response(station_ids: tuple[str, ...]) -> tuple[HTTPStatus, dict
         if value is not None:
             readings.append(value)
 
+    average = mean(readings) if readings else None
     return HTTPStatus.OK, {
-        "average_temperature": mean(readings) if readings else None,
+        "average_temperature": average,
+        "status": temperature_status(average),
         "unit": "°C",
         "station_count": len(readings),
         "failed_station_count": failed,
