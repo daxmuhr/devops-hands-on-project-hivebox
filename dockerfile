@@ -13,6 +13,11 @@ RUN groupadd -g $GID appuser && \
 # Set up directory structure with proper permissions first
 RUN chown -R $UID:$GID /app && chmod -R 755 /app
 
+# Install pinned runtime dependencies before copying the code, so this layer
+# stays cached when only the application code changes
+COPY requirements.txt .
+RUN pip install --no-cache-dir --require-hashes -r requirements.txt
+
 COPY --chown=$UID:$GID hivebox.py .
 
 # Switch to non-root user

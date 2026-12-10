@@ -55,7 +55,13 @@ jobs:
     - name: Smoke-test GET /version
       shell: bash
       run: |
-        expected="$(python -c 'from hivebox import VERSION; print(VERSION)')"
+        # Read VERSION from the source instead of importing hivebox.py:
+        # this job does not install the Python runtime dependencies
+        expected="$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' hivebox.py)"
+        if [[ -z "$expected" ]]; then
+          echo 'Could not read VERSION from hivebox.py' >&2
+          exit 1
+        fi
 
         container_id="$(docker run --rm -d -p 127.0.0.1:8080:8080 hivebox:ci)"
         trap 'docker stop --time 2 "$container_id" >/dev/null 2>&1 || true' EXIT

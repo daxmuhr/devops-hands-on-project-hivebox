@@ -54,9 +54,11 @@ Here is a pre-start checklist:
 
 ### Version API
 
-Start the API locally and query it from a second terminal:
+Install the runtime dependencies (see [Dependencies](#dependencies)), then
+start the API locally and query it from a second terminal:
 
 ```sh
+python3 -m pip install --require-hashes -r requirements.txt
 python3 hivebox.py --serve
 curl -i http://127.0.0.1:8080/version
 ```
@@ -162,3 +164,42 @@ Regression case for unit tests (issue #6): one station reports a fresh
 `8 °C`, one reports a two-hour-old reading, and one times out. Expect HTTP 200,
 `average_temperature: 8`, `station_count: 1`, `failed_station_count: 1`, and
 `partial: true`.
+
+### Metrics endpoint
+
+`GET /metrics` takes no parameters and returns HTTP 200 with the default
+[Prometheus](https://prometheus.io/) metrics of the running process in the
+Prometheus text format, for example memory usage, CPU time, open file
+descriptors, garbage collection and the Python version:
+
+```sh
+curl -s http://127.0.0.1:8080/metrics | grep -E '^(process_resident_memory_bytes|python_info)'
+```
+
+The metrics come from the official
+[`prometheus_client`](https://github.com/prometheus/client_python) library.
+
+### Dependencies
+
+Dependencies are pinned with hashes, so every install and image build uses
+exactly the same packages:
+
+| Input file          | Locked file           | Used by                         |
+|---------------------|-----------------------|---------------------------------|
+| `requirements.in`   | `requirements.txt`    | Docker image (runtime)          |
+| `requirements-ci.in`| `requirements-ci.txt` | CI: tests and pylint (includes runtime) |
+
+Edit only the `.in` files, then regenerate the locked files with the same
+Python version as the image (3.12):
+
+```sh
+pip-compile --generate-hashes --output-file=requirements.txt requirements.in
+pip-compile --generate-hashes --output-file=requirements-ci.txt requirements-ci.in
+```
+
+To run the tests locally:
+
+```sh
+python3 -m pip install --require-hashes -r requirements-ci.txt
+python3 -B -m unittest discover -s tests -v
+```
