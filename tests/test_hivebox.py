@@ -141,6 +141,18 @@ class HiveBoxTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertEqual(body["status"], expected)
 
+    def test_configured_api_url(self):
+        """Accept HTTP(S) base URLs and reject everything else."""
+        self.assertEqual(
+            hivebox.configured_api_url(None), hivebox.DEFAULT_OPENSENSEMAP_URL
+        )
+        self.assertEqual(
+            hivebox.configured_api_url("http://127.0.0.1:9000/"), "http://127.0.0.1:9000"
+        )
+        for value in ("file:///etc/passwd", "ftp://example.org", "http://", ""):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                hivebox.configured_api_url(value)
+
     def test_upstream_outage(self):
         """Return distinct responses for upstream unavailability and timeouts."""
         for error, status, code in (
