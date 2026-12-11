@@ -215,6 +215,9 @@ python3 -m pip install --require-hashes -r requirements-ci.txt
 | Unit | `tests/` | Single functions and the request handler in memory, with openSenseMap patched out | `python3 -B -m unittest discover -s tests -v` |
 | Integration | `tests/integration/` | HiveBox as a real process over HTTP, including startup configuration | `python3 -B -m unittest discover -s tests/integration -v` |
 
+CI runs both suites on every pull request and every push to `main`. The
+Docker image is only built if both pass.
+
 The integration tests start `hivebox.py --serve` on a free local port and
 point `OPENSENSEMAP_URL` to a fake openSenseMap server that runs inside the
 test. The fake server returns fresh readings or HTTP errors as configured
