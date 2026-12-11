@@ -33,6 +33,9 @@ jobs:
     - name: Testing the code with unit-tests
       run: |
         python -B -m unittest discover -s tests -v
+    - name: Testing the running API with integration-tests
+      run: |
+        python -B -m unittest discover -s tests/integration -v
   
   build-test-dockerfile:
     needs: 
