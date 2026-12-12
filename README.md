@@ -90,6 +90,35 @@ curl -fsSi http://127.0.0.1:8080/version
 Expect HTTP 200 and a JSON response such as `{"version": "v0.0.1"}`.
 Press Ctrl+C in the terminal running Docker to stop the container.
 
+### Local Kubernetes cluster
+
+HiveBox uses [kind](https://kind.sigs.k8s.io/) to run a local Kubernetes
+cluster. Each cluster node is a Docker container, so Docker must be running.
+Tested with:
+
+| Tool | Version | Installation |
+|------|---------|--------------|
+| Docker Engine | 29.10.1 | [Install Docker Engine](https://docs.docker.com/engine/install/) |
+| kubectl | 1.37.4 | [Install kubectl](https://kubernetes.io/docs/tasks/tools/) |
+| kind | 0.33.0 (Kubernetes 1.37.0) | [Install kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation) |
+
+Create the cluster and wait until it is ready:
+
+```sh
+kind create cluster --name hivebox --wait 120s
+kubectl --context kind-hivebox get nodes
+```
+
+Expect one node, `hivebox-control-plane`, with status `Ready`. kind adds the
+context `kind-hivebox` to your kubeconfig and makes it the current one. Check
+which cluster `kubectl` talks to with `kubectl config current-context`.
+
+Delete the cluster and everything in it:
+
+```sh
+kind delete cluster --name hivebox
+```
+
 ### Temperature data source
 
 HiveBox uses the three senseBox IDs listed in Preparation by default. To
