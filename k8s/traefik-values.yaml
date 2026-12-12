@@ -1,0 +1,22 @@
+# Helm values for the Traefik ingress controller in the kind cluster.
+# Chart: traefik/traefik 43.2.0 (Traefik v3.8.1)
+# Usage: see "Ingress controller" in README.md
+
+# kind has no cloud load balancer, so a LoadBalancer service (the chart
+# default) would never get an address. Expose Traefik on fixed NodePorts
+# instead; kind-config.yaml maps them to localhost:80 and localhost:443.
+service:
+  spec:
+    type: NodePort
+
+ports:
+  web:
+    nodePort: 30080
+  websecure:
+    nodePort: 30443
+
+# Register the IngressClass "traefik" and make it the cluster default, so
+# Ingress resources without an ingressClassName are handled by Traefik
+ingressClass:
+  enabled: true
+  isDefaultClass: true
