@@ -101,11 +101,17 @@ Tested with:
 | Docker Engine | 29.10.1 | [Install Docker Engine](https://docs.docker.com/engine/install/) |
 | kubectl | 1.37.4 | [Install kubectl](https://kubernetes.io/docs/tasks/tools/) |
 | kind | 0.33.0 (Kubernetes 1.37.0) | [Install kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation) |
+| Helm | 4.2.2 | [Install Helm](https://helm.sh/docs/intro/install/) |
 
-Create the cluster and wait until it is ready:
+The cluster is defined in [`k8s/kind-config.yaml`](k8s/kind-config.yaml):
+one node with a pinned Kubernetes image, and host ports 80 and 443 forwarded
+to the ingress controller. The ports are bound to `127.0.0.1`, so the cluster
+is only reachable from your own machine. Ports 80 and 443 must be free.
+
+Create the cluster from the repository root and wait until it is ready:
 
 ```sh
-kind create cluster --name hivebox --wait 120s
+kind create cluster --config k8s/kind-config.yaml --wait 120s
 kubectl --context kind-hivebox get nodes
 ```
 
@@ -118,6 +124,49 @@ Delete the cluster and everything in it:
 ```sh
 kind delete cluster --name hivebox
 ```
+
+### Ingress controller
+
+[Traefik](https://doc.traefik.io/traefik/) routes HTTP requests from
+`localhost` to services in the cluster:
+
+```
+localhost:80 ──▶ kind node :30080 ──▶ Traefik (NodePort service) ──▶ Ingress rules ──▶ app service
+```
+
+The roadmap suggests Ingress-Nginx, which was retired in March 2026 and no
+longer receives security updates. Traefik is maintained and handles the same
+standard Kubernetes `Ingress` resources.
+
+Install it with Helm into its own namespace, using the pinned chart version
+and the settings in [`k8s/traefik-values.yaml`](k8s/traefik-values.yaml):
+
+```sh
+helm repo add traefik https://traefik.github.io/charts
+helm repo update
+helm install traefik traefik/traefik \
+  --version 43.2.0 \
+  --namespace traefik --create-namespace \
+  --values k8s/traefik-values.yaml \
+  --wait
+```
+
+kind has no cloud load balancer, so the values expose Traefik as a
+`NodePort` service on ports 30080 (HTTP) and 30443 (HTTPS), which the kind
+configuration maps to `localhost`. They also make `traefik` the default
+`IngressClass`.
+
+Check the installation:
+
+```sh
+kubectl -n traefik get pods,svc
+kubectl get ingressclass
+curl -i http://localhost/
+```
+
+Expect a running Traefik pod, the IngressClass `traefik (default)`, and
+`HTTP/1.1 404 Not Found` from `curl`: the request reached Traefik, which has
+no routing rule for `/` yet.
 
 ### Temperature data source
 
